@@ -1,8 +1,8 @@
 package main
 
 import (
-	"APIANDORDER/backend"
-	"APIANDORDER/backend/config"
+	"sudobridge/backend"
+	"sudobridge/backend/config"
 	"log"
 	"os"
 

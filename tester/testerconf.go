@@ -1,7 +1,7 @@
 package tester
 
 import (
-	"APIANDORDER/backend/config"
+	"sudobridge/backend/config"
 	"log"
 	"path/filepath"
 	"runtime"

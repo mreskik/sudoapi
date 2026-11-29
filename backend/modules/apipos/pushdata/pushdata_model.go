@@ -70,7 +70,7 @@ type PosOrderModel struct {
 	// RoundingAmount (migration 230 sudocore2, 2026-09-30) -- WAJIB selaras sama pos_model.go
 	// sudocore2 (tabel pos_order yang SAMA) -- kalau field ketinggalan di salah satu sisi,
 	// data ke-drop diam-diam pas ShouldBindJSON, sama kasus lama chasier_name/
-	// customer_phone_number (lihat DOKUMENTASI API/SYNC/SYNC PUSH.md posv1-laravel).
+	// customer_phone_number (lihat documentation/sudopos/posv1-laravel/DOKUMENTASI API/SYNC (lama)/SYNC PUSH.md posv1-laravel).
 	RoundingAmount string `bun:"rounding_amount,type:numeric(20,2)" json:"rounding_amount"`
 
 	// GrandTotal (migration 349 sudocore2, 2026-11-20) -- SUSULAN RoundingAmount di atas (kolom
@@ -113,8 +113,9 @@ type PosOrderModel struct {
 
 	DayshiftULID *string `bun:"dayshift_ulid" json:"dayshift_ulid"`
 
-	EndDayAt  *time.Time `bun:"endday_at"`
-	CompanyId *int       `bun:"company_id"`
+	EndDayAt *time.Time `bun:"endday_at"`
+	// company_id TIDAK disimpan lagi di pos_order (2026-11-29, rencana company_id -> branch): company diturunkan dari branch_id
+	// (master_branch.company_id) saat dibaca.
 }
 
 type PosOrderDetailModel struct {
@@ -256,7 +257,7 @@ type PosOrderPaymentModel struct {
 	// selaras sama pos_model.go di situ, dua-duanya nge-map ke tabel pos_order_payment yang
 	// SAMA. Kalau field ini ketinggalan di sini, data-nya ke-drop diam-diam pas ShouldBindJSON
 	// (ngabaikan field JSON yang gak dikenal struct-nya) -- sama kasus yang udah kejadian ke
-	// chasier_name/customer_phone_number, lihat DOKUMENTASI API/SYNC/SYNC PUSH.md di posv1-laravel.
+	// chasier_name/customer_phone_number, lihat documentation/sudopos/posv1-laravel/DOKUMENTASI API/SYNC (lama)/SYNC PUSH.md di posv1-laravel.
 	ChangeAmount string `bun:"change_amount,type:numeric(20,2)" json:"change_amount"`
 
 	VoucherCode *string `bun:"voucher_code" json:"voucher_code"`
@@ -265,7 +266,7 @@ type PosOrderPaymentModel struct {
 	// bank_name/account_name/verification_code) yang sebelumnya di sini, WAJIB selaras sama
 	// pos_model.go sudocore2 (tabel pos_order_payment yang SAMA) -- kalau field ketinggalan
 	// di salah satu sisi, data ke-drop diam-diam pas ShouldBindJSON, sama kasus lama
-	// chasier_name/customer_phone_number (lihat DOKUMENTASI API/SYNC/SYNC PUSH.md posv1-laravel).
+	// chasier_name/customer_phone_number (lihat documentation/sudopos/posv1-laravel/DOKUMENTASI API/SYNC (lama)/SYNC PUSH.md posv1-laravel).
 	Info *string `bun:"info" json:"info"`
 
 	// DeductMemberId (migration sudocore2 240 + POS Laravel 2026_10_01_000000, 2026-10-01) --
@@ -326,16 +327,14 @@ type PosDayShiftDetailModel struct {
 
 // PosRemoveItemBeforeSaveModel: audit trail item yang dihapus kasir dari cart lokal SEBELUM
 // order pernah tersimpan (counterpart ERP dari tr_remove_item_before_save di POS, sudocore2
-// migration 213/214). CompanyId di-resolve di sini (PushPOSRemoveItemBeforeSave()), sama pola
-// kayak PosOrderModel.CompanyId -- BranchID sendiri yang dikirim POS, company_id-nya dicari dari
-// master_branch.
+// migration 213/214). company_id TIDAK disimpan lagi (2026-11-29) -- company diturunkan dari
+// BranchID (master_branch.company_id) saat dibaca.
 type PosRemoveItemBeforeSaveModel struct {
 	bun.BaseModel `bun:"table:pos_remove_item_before_save"`
 
 	ULID string `bun:"ulid,pk" json:"ulid"`
 
-	BranchID  int64 `bun:"branch_id" json:"branch_id"`
-	CompanyId *int  `bun:"company_id" json:"company_id"`
+	BranchID int64 `bun:"branch_id" json:"branch_id"`
 
 	OrderNumber  *string `bun:"order_number" json:"order_number"`
 	DayshiftULID *string `bun:"dayshift_ulid" json:"dayshift_ulid"`

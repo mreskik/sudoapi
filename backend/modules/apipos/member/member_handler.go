@@ -1,7 +1,7 @@
 package member
 
 import (
-	"APIANDORDER/backend/helpers"
+	"sudobridge/backend/helpers"
 	"database/sql"
 	"errors"
 	"strconv"
@@ -143,7 +143,7 @@ type CreateMemberRequestDTO struct {
 const defaultMemberTypeIDCustomer = 3
 
 // CreateMember: INSERT LANGSUNG ke master_member (BUKAN proxy HTTP ke sudocore2, konsisten pola
-// CheckByPhone/GetDetail di atas yang semua query DB langsung -- APIANDORDER konek ke Postgres
+// CheckByPhone/GetDetail di atas yang semua query DB langsung -- sudobridge konek ke Postgres
 // yang sama dengan sudocore2). member_type_id DEFAULT ke "Customer" (lihat defaultMemberTypeIDCustomer
 // di atas) -- member yang didaftarkan kasir langsung dari POS secara natural adalah customer baru.
 // contact_name/email/profile_photo_src/shift_id/attendance_branch_setting/pin TIDAK diisi (di

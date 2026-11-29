@@ -25,7 +25,7 @@ type MemberTopupOnlineModel struct {
 	// unik, >1 payment method bisa pakai kode sama tapi coa_accout_id beda -- ambigu). null =
 	// tunai, WAJIB keisi buat Kiosk (gak ada opsi tunai dari situ).
 	PaymentMethodID *int64 `bun:"payment_method_id"`
-	// PaymentGatewayCode: TETAP disimpan (snapshot) -- masih dipakai manggil service `payment`
+	// PaymentGatewayCode: TETAP disimpan (snapshot) -- masih dipakai manggil service `sudopayment`
 	// (butuh string kode, bukan angka id) dan referensi histori. BUKAN lagi kunci resolve akun COA.
 	PaymentGatewayCode *string    `bun:"payment_gateway_code"`
 	Status             string     `bun:"status,notnull,default:'pending'"`

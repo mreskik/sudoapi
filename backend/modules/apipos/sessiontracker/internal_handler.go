@@ -9,11 +9,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// RegisterInternalRoutes -- endpoint ANTAR-SERVICE (sudocore2 -> APIANDORDER), BUKAN buat
+// RegisterInternalRoutes -- endpoint ANTAR-SERVICE (sudocore2 -> sudobridge), BUKAN buat
 // device POS. Dilindungi shared secret (header X-Internal-Secret, env INTERNAL_API_SECRET --
-// harus sama nilainya di .env APIANDORDER & sudocore2), bukan BranchTokenAuth (device POS gak
+// harus sama nilainya di .env sudobridge & sudocore2), bukan BranchTokenAuth (device POS gak
 // pernah perlu manggil ini). Dipakai sudocore2 buat enrich last_used_at di endpoint monitoring
-// /master/branch-pos-session (lihat DOKUMENTASI API/MASTER/MASTER BRANCH POS SESSION.md).
+// /master/branch-pos-session (lihat documentation/sudocore2/DOKUMENTASI API/backend/MASTER/MASTER BRANCH POS SESSION.md).
 func RegisterInternalRoutes(router gin.IRouter) {
 	internal := router.Group("/internal", requireInternalSecret)
 	internal.GET("/branch-pos-session/last-used", getLastUsedBatchHandler)

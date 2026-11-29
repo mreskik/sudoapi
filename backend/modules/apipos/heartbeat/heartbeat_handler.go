@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"APIANDORDER/backend/helpers"
+	"sudobridge/backend/helpers"
 
 	"github.com/gin-gonic/gin"
 	"github.com/uptrace/bun"
@@ -21,7 +21,7 @@ func NewHandler(db *bun.DB) *Handler {
 // Ping: POST /pos/heartbeat/:branch_id -- dipanggil worker POS tiap 30 detik (command
 // `heartbeat:send`, belum dibangun). Upsert branch_heartbeat.last_ping_at = now(), dibaca
 // sudomobile buat barrier order + flag_status_store_open (belum dibangun juga -- item ini
-// baru nulis sisi APIANDORDER-nya).
+// baru nulis sisi sudobridge-nya).
 func (h *Handler) Ping(c *gin.Context) {
 	res := helpers.NewResponse()
 

@@ -157,7 +157,7 @@ func (s *MemberTopupService) createCashTopup(c *gin.Context, branchID int64, mem
 // paymentGatewayCode: hasil resolve server-side (resolvePaymentGatewayCode()) dari
 // req.PaymentMethodID -- payment_method_id-nya SENDIRI yang disimpan ke kolom
 // member_topup_online.payment_method_id (kunci resolve COA di memberbalancejurnal),
-// payment_gateway_code cuma snapshot + dipakai manggil service `payment`.
+// payment_gateway_code cuma snapshot + dipakai manggil service `sudopayment`.
 func (s *MemberTopupService) createGatewayTopup(c *gin.Context, branchID int64, memberID int64, referenceNumber string, req CreateTopupRequestDTO, paymentGatewayCode string) (*CreateTopupResponseDTO, error) {
 	now := time.Now()
 	amountStr := strconv.FormatFloat(req.Amount, 'f', 2, 64)
@@ -429,7 +429,7 @@ func (s *MemberTopupService) getLastBalance(c *gin.Context, db *bun.DB, memberID
 // generateTopupReference: niru persis pola helpers.GenerateReff punya sudocore2 (PREFIX +
 // kode_branch + tanggal + urutan 4-digit, reset tiap hari per branch) -- gak bisa import
 // langsung (beda Go module/binary), tapi baca-tulis ke tabel sequence_date & Postgres SEQUENCE
-// yang SAMA (APIANDORDER connect ke DB pusat yang sama kayak sudocore2), jadi nomornya tetep
+// yang SAMA (sudobridge connect ke DB pusat yang sama kayak sudocore2), jadi nomornya tetep
 // 1 rangkaian yang konsisten & gak akan tabrakan meskipun digenerate dari proses yang beda.
 func (s *MemberTopupService) generateTopupReference(c *gin.Context, branchID int64) (string, error) {
 	const prefix = "tu"

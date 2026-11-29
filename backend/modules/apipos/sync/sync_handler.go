@@ -1,8 +1,8 @@
 package sync
 
 import (
-	"APIANDORDER/backend/helpers"
-	"APIANDORDER/backend/modules/apipos/master"
+	"sudobridge/backend/helpers"
+	"sudobridge/backend/modules/apipos/master"
 	"strconv"
 	"strings"
 

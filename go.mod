@@ -1,4 +1,4 @@
-module APIANDORDER
+module sudobridge
 
 go 1.25.0
 

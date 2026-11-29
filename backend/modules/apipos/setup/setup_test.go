@@ -1,8 +1,8 @@
 package setup
 
 import (
-	"APIANDORDER/backend/config"
-	"APIANDORDER/tester"
+	"sudobridge/backend/config"
+	"sudobridge/tester"
 	"context"
 	"testing"
 )

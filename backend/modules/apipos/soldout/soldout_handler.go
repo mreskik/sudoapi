@@ -3,7 +3,7 @@ package soldout
 import (
 	"net/http"
 
-	"APIANDORDER/backend/helpers"
+	"sudobridge/backend/helpers"
 
 	"github.com/gin-gonic/gin"
 	"github.com/uptrace/bun"

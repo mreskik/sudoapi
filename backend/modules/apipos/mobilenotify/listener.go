@@ -12,7 +12,7 @@ import (
 )
 
 // RunListener: goroutine background, jalan SEKALI dari main.go (`go mobilenotify.RunListener(hub)`),
-// hidup selama proses APIANDORDER hidup. Pakai koneksi RAW pgx TERPISAH dari config.DB (yang
+// hidup selama proses sudobridge hidup. Pakai koneksi RAW pgx TERPISAH dari config.DB (yang
 // pool, buat query CRUD biasa) -- LISTEN butuh 1 koneksi yang dipegang TERUS, gak boleh
 // dibalikin ke pool/dipinjem query lain (beda dari pola query biasa di codebase ini).
 //

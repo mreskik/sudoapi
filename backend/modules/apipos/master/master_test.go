@@ -1,7 +1,7 @@
 package master
 
 import (
-	"APIANDORDER/tester"
+	"sudobridge/tester"
 	"testing"
 )
 

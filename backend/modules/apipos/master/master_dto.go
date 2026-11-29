@@ -221,7 +221,7 @@ type ItemPackageDetail struct {
 // dikonsumsi kalau ItemPackageDetail.FlagAllMenuTemplate = false. Sumbernya
 // master_item_package_detail_menu_template (ERP), tapi field-nya dinamain "pricelist_id"
 // (bukan "menu_template_id") biar konsisten sama penamaan yang UDAH DIPAKE di sisi POS sendiri
-// (mr_pricelist_detail.pricelist_id) -- APIANDORDER jadi titik translasi nama antar 2 sistem
+// (mr_pricelist_detail.pricelist_id) -- sudobridge jadi titik translasi nama antar 2 sistem
 // yang beda konvensi.
 type ItemPackageDetailPricelist struct {
 	ID                  int    `bun:"id" json:"id"`

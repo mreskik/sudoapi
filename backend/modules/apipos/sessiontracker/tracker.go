@@ -2,7 +2,7 @@
 // dipakai middleware.BranchTokenAuth tiap kali token lolos validasi. 2 hal disimpan beda cara:
 //
 //   - LastUsedAt -- SELALU in-memory, TIDAK PERNAH ditulis ke DB. Sengaja "hilang" (balik nil)
-//     tiap APIANDORDER restart -- trade-off disetujui biar gak nambah 1 UPDATE query per
+//     tiap sudobridge restart -- trade-off disetujui biar gak nambah 1 UPDATE query per
 //     request cuma buat timestamp yang nilainya nyaris gak penting presisinya. Diekspos ke
 //     sudocore2 lewat endpoint internal (lihat internal_handler.go).
 //   - AppVersion/OSVersion/IPAddress -- metadata yang PERLU persisten (device beneran ganti
@@ -42,7 +42,7 @@ func TouchLastUsed(sessionId int64) {
 }
 
 // GetLastUsed -- buat dibaca endpoint internal (sudocore2 nanya lewat sini). nil kalau belum
-// pernah dipakai sejak APIANDORDER ini nyala (termasuk sesaat setelah restart).
+// pernah dipakai sejak sudobridge ini nyala (termasuk sesaat setelah restart).
 func GetLastUsed(sessionId int64) *time.Time {
 	global.mu.RLock()
 	defer global.mu.RUnlock()

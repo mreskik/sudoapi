@@ -1,7 +1,7 @@
 package setup
 
 import (
-	"APIANDORDER/backend/helpers"
+	"sudobridge/backend/helpers"
 	"context"
 
 	"github.com/uptrace/bun"

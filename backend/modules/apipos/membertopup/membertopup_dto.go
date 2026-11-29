@@ -2,7 +2,7 @@ package membertopup
 
 // CreateTopupRequestDTO -- body buat POST /pos/member-topup/:branch_id.
 // PhoneNumber -- caller (POS/Kiosk/Mobile) cuma pegang nomor HP customer, BUKAN member_id --
-// resolve ke member_id dilakuin di sini (APIANDORDER, konek langsung ke master_member), sama
+// resolve ke member_id dilakuin di sini (sudobridge, konek langsung ke master_member), sama
 // query yang dipakai member.CheckByPhone(), biar caller gak perlu manggil 2 endpoint terpisah
 // (by-phone dulu baru topup) buat 1 aksi.
 // PaymentMethodID kosong/null = tunai (langsung 'paid' saat itu juga). Keisi = lewat payment
@@ -52,7 +52,7 @@ type CheckTopupStatusResponseDTO struct {
 }
 
 // paymentGatewayCreateQrisResponse -- bentuk response {code, message, data} dari service
-// payment POST /payment-gateway/qris (lihat payment/backend/modules/paymentgateway/paymentgateway_dto.go).
+// payment POST /payment-gateway/qris (lihat sudopayment/backend/modules/paymentgateway/paymentgateway_dto.go).
 type paymentGatewayCreateQrisResponse struct {
 	Code int `json:"code"`
 	Data struct {

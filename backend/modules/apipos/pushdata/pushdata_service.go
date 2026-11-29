@@ -49,7 +49,6 @@ func (this *PushDataService) PushPOSOrder(context context.Context, data_order_re
 
 		for _, v := range data_order_request.ListOrder {
 			// v.EndDayReferenceNumber = &PREFIX
-			v.CompanyId = &DETAIL_BRANCH.CompanyId
 			_, err = tx.NewInsert().Model(&v).On("CONFLICT (order_number) DO UPDATE").Exec(context)
 			if err != nil {
 				return err
@@ -218,7 +217,6 @@ func (this *PushDataService) PushPOSRemoveItemBeforeSave(context context.Context
 		}
 
 		for _, v := range data_request.ListRemoveItemBeforeSave {
-			v.CompanyId = &DETAIL_BRANCH.CompanyId
 			_, err = tx.NewInsert().Model(&v).On("CONFLICT (ulid) DO UPDATE").Exec(context)
 			if err != nil {
 				return err

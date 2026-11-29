@@ -1,8 +1,8 @@
 package middleware
 
 import (
-	"APIANDORDER/backend/helpers"
-	"APIANDORDER/backend/modules/apipos/sessiontracker"
+	"sudobridge/backend/helpers"
+	"sudobridge/backend/modules/apipos/sessiontracker"
 	"context"
 	"strings"
 
@@ -25,7 +25,7 @@ type sessionLookup struct {
 // sessiontracker.TouchLastUsed) dan metadata device (X-App-Version/X-OS-Version header +
 // IP request) -- DB cuma kesentuh kalau metadata-nya BEDA dari yang terakhir diketahui
 // (sessiontracker.ShouldUpdateMetadata), biar gak nambah 1 UPDATE query di SETIAP request.
-// Lihat DOKUMENTASI API/MASTER/MASTER BRANCH POS SESSION.md (sudocore2) buat konteks lengkap.
+// Lihat documentation/sudocore2/DOKUMENTASI API/backend/MASTER/MASTER BRANCH POS SESSION.md (sudocore2) buat konteks lengkap.
 func BranchTokenAuth(db *bun.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		res := helpers.NewResponse()

@@ -10,7 +10,7 @@ import (
 // 284) -- pengganti pola lama (master_branch.token, 1 token statis seumur hidup tanpa scope
 // device). 1 branch boleh punya BANYAK baris aktif sekaligus (sengaja TIDAK unique per
 // branch_id -- multi-device disepakati eksplisit). Token digenerate & di-insert dari sini
-// (APIANDORDER) tiap kali POS install (GetDataBranch), BUKAN dari sudocore2.
+// (sudobridge) tiap kali POS install (GetDataBranch), BUKAN dari sudocore2.
 type BranchPosSessionModel struct {
 	bun.BaseModel `bun:"table:master_branch_pos_session"`
 

@@ -1,6 +1,6 @@
 // Package mobilenotify: relay "ada order mobile baru" dari sudomobile ke worker POS
 // (worker_mobile_customer) per branch, lewat WebSocket. sudomobile cuma nembak pg_notify()
-// (fire-and-forget, gak nunggu siapa pun) -- APIANDORDER yang LISTEN (listener.go) & nerusin ke
+// (fire-and-forget, gak nunggu siapa pun) -- sudobridge yang LISTEN (listener.go) & nerusin ke
 // worker POS yang lagi konek buat branch itu (hub.go, handler.go). Disepakati 2026-08-26, lihat
 // CATATAN INTERNAL.md sudomobile.
 package mobilenotify

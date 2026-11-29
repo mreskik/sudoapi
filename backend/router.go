@@ -1,8 +1,8 @@
 package backend
 
 import (
-	"APIANDORDER/backend/modules/apipos"
-	"APIANDORDER/backend/modules/apipos/sessiontracker"
+	"sudobridge/backend/modules/apipos"
+	"sudobridge/backend/modules/apipos/sessiontracker"
 	"os"
 
 	"github.com/gin-gonic/gin"
@@ -18,7 +18,7 @@ func Router(app *gin.Engine) {
 	//apipos router
 	apipos.Register(app)
 
-	// internal routes -- antar-service (sudocore2 -> APIANDORDER), shared secret, bukan BranchTokenAuth
+	// internal routes -- antar-service (sudocore2 -> sudobridge), shared secret, bukan BranchTokenAuth
 	sessiontracker.RegisterInternalRoutes(app)
 
 	//index

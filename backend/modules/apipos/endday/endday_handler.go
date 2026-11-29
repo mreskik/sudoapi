@@ -1,7 +1,7 @@
 package endday
 
 import (
-	"APIANDORDER/backend/helpers"
+	"sudobridge/backend/helpers"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -30,7 +30,7 @@ func sudocoreBaseURL() string {
 
 // forwardToSudocore terusin token yang sama yang divalidasi middleware.BranchTokenAuth di
 // sini ke sudocore2 -- sudocore2 validasi ulang token itu sendiri (defense in depth, endpoint
-// sudocore2 ini bisa diakses langsung, bukan cuma lewat APIANDORDER).
+// sudocore2 ini bisa diakses langsung, bukan cuma lewat sudobridge).
 func forwardToSudocore(url string, token string) (*sudocoreResponse, error) {
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {

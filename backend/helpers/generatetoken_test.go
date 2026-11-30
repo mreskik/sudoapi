@@ -6,49 +6,39 @@ import (
 	"testing"
 )
 
+func TestTenantCodeFromUsername(t *testing.T) {
+	for in, want := range map[string]string{"sudoalpa": "sudo", "SUDOres": "sudo", " abcd ": "abcd"} {
+		if got, err := TenantCodeFromUsername(in); err != nil || got != want {
+			t.Errorf("%q -> %q, %v (harus %q)", in, got, err, want)
+		}
+	}
+	for _, bad := range []string{"", "su", "sud", "1abcdef", "su-dofoo", "su_dofoo", "a.bcdef"} {
+		if _, err := TenantCodeFromUsername(bad); err == nil {
+			t.Errorf("username %q seharusnya ditolak", bad)
+		}
+	}
+}
+
 func TestGenerateTokenFormat(t *testing.T) {
-	t.Setenv("TENANT_CODE", "")
 	re := regexp.MustCompile(`^sudo-[0-9a-f]{64}$`)
 	seen := map[string]bool{}
 	for i := 0; i < 500; i++ {
-		tok, err := GenerateToken()
+		tok, err := GenerateToken("sudoalpa")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !re.MatchString(tok) {
-			t.Fatalf("format salah: %q", tok)
-		}
-		if seen[tok] {
-			t.Fatal("token kembar")
+		if !re.MatchString(tok) || seen[tok] {
+			t.Fatalf("format/keunikan salah: %q", tok)
 		}
 		seen[tok] = true
 		if strings.SplitN(tok, "-", 2)[0] != "sudo" {
 			t.Fatal("kode tenant harus terbaca dari bagian sebelum '-' pertama")
 		}
 	}
-}
-
-func TestGenerateTokenTenantEnv(t *testing.T) {
-	t.Setenv("TENANT_CODE", " Abc1 ")
-	tok, err := GenerateToken()
-	if err != nil || !strings.HasPrefix(tok, "abc1-") {
-		t.Fatalf("env harus di-trim & huruf kecil: %q, %v", tok, err)
+	if tok, _ := GenerateToken("BrewKasir"); !strings.HasPrefix(tok, "brew-") {
+		t.Errorf("awalan harus brew-: %q", tok[:6])
 	}
-	t.Setenv("TENANT_CODE", "bad-code")
-	if _, err := GenerateToken(); err == nil {
-		t.Fatal("kode berisi '-' harus ditolak")
-	}
-}
-
-func TestGenerateTokenKodeHarus4Karakter(t *testing.T) {
-	for _, code := range []string{"sud", "sudoo", "su", "terlalupanjang"} {
-		t.Setenv("TENANT_CODE", code)
-		if _, err := GenerateToken(); err == nil {
-			t.Errorf("kode %q (bukan 4 karakter) harus ditolak", code)
-		}
-	}
-	t.Setenv("TENANT_CODE", "ab12")
-	if tok, err := GenerateToken(); err != nil || tok[:5] != "ab12-" {
-		t.Errorf("kode 4 karakter harus diterima: %v", err)
+	if _, err := GenerateToken("ab"); err == nil {
+		t.Error("username pendek harus ditolak")
 	}
 }

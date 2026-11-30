@@ -157,13 +157,13 @@ func (this *MasterService) GetDataBranch(context context.Context, branch_id int,
 // (BUKAN baca master_branch.token statis lagi) -- device_hostname dari body POS, created_by
 // dari userId hasil login (SetupService.CekLogin). master_branch.token LAMA DIBIARKAN ADA di
 // skema (belum dihapus), sekadar gak dipakai lagi di jalur ini.
-func (this *MasterService) GetDataBranchForInstall(context context.Context, branch_id int, userId int64, deviceHostname string) (BranchData, error) {
+func (this *MasterService) GetDataBranchForInstall(context context.Context, branch_id int, userId int64, username string, deviceHostname string) (BranchData, error) {
 	BranchData, err := this.branchDataQuery(context, branch_id)
 	if err != nil {
 		return BranchData, err
 	}
 
-	token, err := helpers.GenerateToken()
+	token, err := helpers.GenerateToken(username) // kode tenant = 4 huruf pertama username yang login
 	if err != nil {
 		return BranchData, err
 	}

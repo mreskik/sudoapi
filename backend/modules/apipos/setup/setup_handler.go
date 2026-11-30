@@ -61,7 +61,7 @@ func (this *SetupHandler) GetDataBranch(c *gin.Context) {
 		return
 	}
 
-	branch_data, err := this.masterService.GetDataBranchForInstall(c, branch_id, int64(user_id), login.DeviceHostname)
+	branch_data, err := this.masterService.GetDataBranchForInstall(c, branch_id, int64(user_id), login.Username, login.DeviceHostname)
 	if err != nil {
 		c.JSON(200, res.GeneralError().SetMessage("error get data branch!"))
 		return

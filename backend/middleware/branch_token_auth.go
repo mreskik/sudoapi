@@ -1,10 +1,12 @@
 package middleware
 
 import (
-	"sudobridge/backend/helpers"
-	"sudobridge/backend/modules/apipos/sessiontracker"
 	"context"
 	"strings"
+
+	"sudobridge/backend/helpers"
+	"sudobridge/backend/modules/apipos/sessiontracker"
+	"sudobridge/backend/tenant"
 
 	"github.com/gin-gonic/gin"
 	"github.com/uptrace/bun"
@@ -26,6 +28,10 @@ type sessionLookup struct {
 // IP request) -- DB cuma kesentuh kalau metadata-nya BEDA dari yang terakhir diketahui
 // (sessiontracker.ShouldUpdateMetadata), biar gak nambah 1 UPDATE query di SETIAP request.
 // Lihat documentation/sudocore2/DOKUMENTASI API/backend/MASTER/MASTER BRANCH POS SESSION.md (sudocore2) buat konteks lengkap.
+//
+// 2026-11-30 (multi-tenant): tenant dibaca dari awalan token ("<kode>-<64 hex>", dibuat saat setup POS), divalidasi ke public.tenant, dan dipasang
+// SEBELUM query ke master_branch_pos_session (tabel itu ada di schema tenant). Token tanpa awalan tenant yang valid (token POS lama) atau berawalan
+// tenant yang tidak dikenal/nonaktif ditolak: POS itu harus setup ulang. Tidak ada tenant cadangan.
 func BranchTokenAuth(db *bun.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		res := helpers.NewResponse()
@@ -38,6 +44,17 @@ func BranchTokenAuth(db *bun.DB) gin.HandlerFunc {
 		}
 		token := strings.TrimPrefix(authHeader, "Bearer ")
 
+		tenantCode, ok := tenant.FromToken(token)
+		if ok {
+			_, ok = tenant.Lookup(c.Request.Context(), tenantCode)
+		}
+		if !ok {
+			c.JSON(401, res.SetCode(401).SetMessage("token tidak valid"))
+			c.Abort()
+			return
+		}
+		tenant.SetGin(c, tenantCode)
+
 		var session sessionLookup
 		err := db.NewRaw("SELECT id, branch_id FROM master_branch_pos_session WHERE token = ? AND flag_active = true", token).Scan(c, &session)
 		if err != nil {
@@ -48,24 +65,31 @@ func BranchTokenAuth(db *bun.DB) gin.HandlerFunc {
 
 		c.Set("pos_branch_id", session.BranchId)
 
-		sessiontracker.TouchLastUsed(session.Id)
+		sessiontracker.TouchLastUsed(tenantCode, session.Id)
 
 		incoming := sessiontracker.Metadata{
 			AppVersion: c.GetHeader("X-App-Version"),
 			OSVersion:  c.GetHeader("X-OS-Version"),
 			IPAddress:  c.ClientIP(),
 		}
-		if sessiontracker.ShouldUpdateMetadata(session.Id, incoming) {
-			go func(id int64, meta sessiontracker.Metadata) {
-				_, _ = db.NewUpdate().Table("master_branch_pos_session").
-					Set("app_version = ?", meta.AppVersion).
-					Set("os_version = ?", meta.OSVersion).
-					Set("ip_address = ?", meta.IPAddress).
-					Where("id = ?", id).
-					Exec(context.Background())
-			}(session.Id, incoming)
+		if sessiontracker.ShouldUpdateMetadata(tenantCode, session.Id, incoming) {
+			// goroutine hidup lebih lama dari request: *gin.Context TIDAK boleh dibawa (dipakai ulang server). Bawa konteks baru yang hanya
+			// membawa tenant; tanpa itu UPDATE ini gagal tertutup (dan galatnya dibuang di bawah).
+			bg, _ := tenant.Detached(c)
+			go updateDeviceMetadata(bg, db, session.Id, incoming)
 		}
 
 		c.Next()
 	}
+}
+
+// updateDeviceMetadata menyimpan metadata device (versi aplikasi/OS/IP) ke master_branch_pos_session. Dipanggil sebagai goroutine dengan konteks
+// terlepas yang membawa tenant (tenant.Detached); galat sengaja dibuang: metadata hanya pelengkap monitoring dan tidak boleh menggagalkan request.
+func updateDeviceMetadata(ctx context.Context, db *bun.DB, id int64, meta sessiontracker.Metadata) {
+	_, _ = db.NewUpdate().Table("master_branch_pos_session").
+		Set("app_version = ?", meta.AppVersion).
+		Set("os_version = ?", meta.OSVersion).
+		Set("ip_address = ?", meta.IPAddress).
+		Where("id = ?", id).
+		Exec(ctx)
 }

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"sudobridge/backend/tenant"
+
 	"github.com/jackc/pgx/v5"
 )
 
@@ -48,28 +50,35 @@ func listenOnce(hub *Hub, dsn string) error {
 			return err
 		}
 
-		branchID, orderNumber, ok := parsePayload(notification.Payload)
+		tenantCode, branchID, orderNumber, ok := parsePayload(notification.Payload)
 		if !ok {
-			log.Println("mobilenotify: payload gak valid, dilewatin:", notification.Payload)
+			log.Println("mobilenotify: payload gak valid (format baru: tenant:branch_id:order_number), dilewatin:", notification.Payload)
 			continue
 		}
 
-		log.Println("mobilenotify: notifikasi masuk -- branch", branchID, "order", orderNumber)
-		hub.Broadcast(branchID, orderNumber)
+		log.Println("mobilenotify: notifikasi masuk -- tenant", tenantCode, "branch", branchID, "order", orderNumber)
+		hub.Broadcast(tenantCode, branchID, orderNumber)
 	}
 }
 
-// parsePayload: "{branch_id}:{order_number}" -- format yang disepakati sama sudomobile
-// (finalizeSettledPayment()). order_number sendiri gak pernah ngandung ":" (format
-// "NO"+branch_code+timestamp+random, lihat generators.go sudomobile), jadi SplitN 2 aman.
-func parsePayload(payload string) (branchID int, orderNumber string, ok bool) {
-	parts := strings.SplitN(payload, ":", 2)
-	if len(parts) != 2 {
-		return 0, "", false
+// parsePayload: "{tenant}:{branch_id}:{order_number}" -- format multi-tenant (2026-11-30) yang HARUS ditulis sudomobile
+// (finalizeSettledPayment() dan order_wallet_payment.go). Channel LISTEN berlaku se-database, jadi satu listener menerima notifikasi SEMUA tenant dan
+// payload wajib memuat tenant; branch_id saja ambigu (id per tenant). order_number sendiri gak pernah ngandung ":" (format
+// "NO"+branch_code+timestamp+random, lihat generators.go sudomobile), jadi SplitN 3 aman.
+//
+// Format lama "{branch_id}:{order_number}" (tanpa tenant) DITOLAK: tidak ada tenant cadangan. Selama sudomobile belum menulis format baru,
+// notifikasi order mobile ke POS dibuang dengan log.
+func parsePayload(payload string) (tenantCode string, branchID int, orderNumber string, ok bool) {
+	parts := strings.SplitN(payload, ":", 3)
+	if len(parts) != 3 {
+		return "", 0, "", false
 	}
-	id, err := strconv.Atoi(parts[0])
-	if err != nil {
-		return 0, "", false
+	if !tenant.ValidCode(parts[0]) {
+		return "", 0, "", false
 	}
-	return id, parts[1], true
+	id, err := strconv.Atoi(parts[1])
+	if err != nil || parts[2] == "" {
+		return "", 0, "", false
+	}
+	return parts[0], id, parts[2], true
 }

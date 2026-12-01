@@ -9,9 +9,14 @@
 //     versi/lokasi, bukan angka yang terus jalan kayak timestamp), jadi tetap ditulis ke DB
 //     (master_branch_pos_session), tapi di-THROTTLE lewat cache di sini -- UPDATE DB cuma
 //     kejadian kalau nilainya beda dari yang udah diketahui, bukan tiap request.
+//
+// Multi-tenant (2026-11-30): id sesi (master_branch_pos_session.id) adalah urutan PER TENANT, jadi dua tenant bisa punya sesi dengan id yang sama.
+// Semua state di sini WAJIB berkunci (tenant, id); berkunci id saja membuat dua tenant saling menimpa (last_used_at tertukar, dan UPDATE metadata satu
+// tenant bisa dilewati karena cache menganggapnya sudah sama).
 package sessiontracker
 
 import (
+	"strings"
 	"sync"
 	"time"
 )
@@ -22,31 +27,39 @@ type Metadata struct {
 	IPAddress  string
 }
 
+// key: identitas sesi lintas tenant.
+type key struct {
+	tenant string
+	id     int64
+}
+
 type tracker struct {
-	mu        sync.RWMutex
-	lastUsed  map[int64]time.Time
-	lastMeta  map[int64]Metadata
+	mu       sync.RWMutex
+	lastUsed map[key]time.Time
+	lastMeta map[key]Metadata
 }
 
 var global = &tracker{
-	lastUsed: make(map[int64]time.Time),
-	lastMeta: make(map[int64]Metadata),
+	lastUsed: make(map[key]time.Time),
+	lastMeta: make(map[key]Metadata),
 }
 
-// TouchLastUsed -- catat "dipakai sekarang" buat session id ini. Dipanggil tiap request yang
+// TouchLastUsed -- catat "dipakai sekarang" buat sesi (tenant, id) ini. Dipanggil tiap request yang
 // lolos BranchTokenAuth, murah (in-memory doang).
-func TouchLastUsed(sessionId int64) {
+func TouchLastUsed(tenant string, sessionId int64) {
+	// Salin: tenant bisa berasal dari string yang menunjuk ke buffer yang dipakai ulang; disimpan sebagai kunci map jangka panjang.
+	k := key{tenant: strings.Clone(tenant), id: sessionId}
 	global.mu.Lock()
-	global.lastUsed[sessionId] = time.Now()
+	global.lastUsed[k] = time.Now()
 	global.mu.Unlock()
 }
 
 // GetLastUsed -- buat dibaca endpoint internal (sudocore2 nanya lewat sini). nil kalau belum
 // pernah dipakai sejak sudobridge ini nyala (termasuk sesaat setelah restart).
-func GetLastUsed(sessionId int64) *time.Time {
+func GetLastUsed(tenant string, sessionId int64) *time.Time {
 	global.mu.RLock()
 	defer global.mu.RUnlock()
-	t, ok := global.lastUsed[sessionId]
+	t, ok := global.lastUsed[key{tenant: tenant, id: sessionId}]
 	if !ok {
 		return nil
 	}
@@ -55,12 +68,12 @@ func GetLastUsed(sessionId int64) *time.Time {
 
 // GetLastUsedBatch -- versi batch buat endpoint internal (List monitoring bisa punya banyak
 // baris sekaligus, jangan sampai sudocore2 kudu panggil endpoint ini 1 per 1 row).
-func GetLastUsedBatch(sessionIds []int64) map[int64]*time.Time {
+func GetLastUsedBatch(tenant string, sessionIds []int64) map[int64]*time.Time {
 	global.mu.RLock()
 	defer global.mu.RUnlock()
 	result := make(map[int64]*time.Time, len(sessionIds))
 	for _, id := range sessionIds {
-		if t, ok := global.lastUsed[id]; ok {
+		if t, ok := global.lastUsed[key{tenant: tenant, id: id}]; ok {
 			tCopy := t
 			result[id] = &tCopy
 		} else {
@@ -73,14 +86,19 @@ func GetLastUsedBatch(sessionIds []int64) map[int64]*time.Time {
 // ShouldUpdateMetadata -- bandingkan metadata baru vs cache terakhir yang diketahui. Balikin
 // true (dan update cache-nya) kalau ADA yang beda -- caller baru UPDATE DB kalau true, jadi
 // request yang metadata-nya gak berubah sama sekali gak nyentuh DB.
-func ShouldUpdateMetadata(sessionId int64, incoming Metadata) bool {
+func ShouldUpdateMetadata(tenant string, sessionId int64, incoming Metadata) bool {
+	k := key{tenant: strings.Clone(tenant), id: sessionId}
 	global.mu.Lock()
 	defer global.mu.Unlock()
 
-	cached, ok := global.lastMeta[sessionId]
+	cached, ok := global.lastMeta[k]
 	if ok && cached == incoming {
 		return false
 	}
-	global.lastMeta[sessionId] = incoming
+	global.lastMeta[k] = Metadata{
+		AppVersion: strings.Clone(incoming.AppVersion),
+		OSVersion:  strings.Clone(incoming.OSVersion),
+		IPAddress:  strings.Clone(incoming.IPAddress),
+	}
 	return true
 }

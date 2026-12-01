@@ -29,7 +29,8 @@ func Register(app *gin.Engine) {
 	// router.GET("/:angka", miu.Init)
 	// router.GET("/cek", miu.Cek)
 	//setup
-	setupRouter := router.Group("/setup")
+	// setup: TANPA token, login username/password di body. Tenant dipasang dari 4 huruf pertama username SEBELUM handler (middleware.SetupTenantFromLogin).
+	setupRouter := router.Group("/setup", middleware.SetupTenantFromLogin())
 
 	setupHandler := setup.NewHandler(config.DB)
 	setupRouter.POST("/get_branch_list", setupHandler.GetBranchList)

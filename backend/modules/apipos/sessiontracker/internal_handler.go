@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"sudobridge/backend/tenant"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -29,9 +31,21 @@ func requireInternalSecret(c *gin.Context) {
 	c.Next()
 }
 
-// getLastUsedBatchHandler -- GET /internal/branch-pos-session/last-used?ids=3,9,12 -- batch
+// getLastUsedBatchHandler -- GET /internal/branch-pos-session/last-used?tenant=sudo&ids=3,9,12 -- batch
 // biar sudocore2 List (banyak baris) gak perlu panggil endpoint ini 1 per 1 row.
 func getLastUsedBatchHandler(c *gin.Context) {
+	// Multi-tenant (2026-11-30): id sesi adalah urutan PER TENANT, jadi tenant WAJIB dikirim dan divalidasi ke public.tenant. Tanpa tenant yang valid
+	// ditolak (tidak ada tenant cadangan): menjawab dengan data tenant lain berarti membocorkan last_used_at lintas tenant.
+	tenantCode := strings.ToLower(strings.TrimSpace(c.Query("tenant")))
+	if tenantCode == "" {
+		c.JSON(http.StatusOK, gin.H{"code": 100, "message": "tenant wajib diisi"})
+		return
+	}
+	if _, ok := tenant.Lookup(c.Request.Context(), tenantCode); !ok {
+		c.JSON(http.StatusOK, gin.H{"code": 100, "message": "tenant tidak dikenal"})
+		return
+	}
+
 	idsParam := c.Query("ids")
 	if idsParam == "" {
 		c.JSON(http.StatusOK, gin.H{"code": 100, "message": "ids wajib diisi"})
@@ -48,7 +62,7 @@ func getLastUsedBatchHandler(c *gin.Context) {
 		ids = append(ids, id)
 	}
 
-	result := GetLastUsedBatch(ids)
+	result := GetLastUsedBatch(tenantCode, ids)
 
 	data := make(map[string]*string, len(result))
 	for id, t := range result {

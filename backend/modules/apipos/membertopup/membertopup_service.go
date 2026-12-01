@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"sudobridge/backend/tenant"
+
 	"github.com/gin-gonic/gin"
 	"github.com/uptrace/bun"
 )
@@ -28,6 +30,27 @@ func NewService(db *bun.DB) *MemberTopupService {
 
 func paymentBaseURL() string {
 	return "http://" + os.Getenv("APP_PAYMENT_HOST") + ":" + os.Getenv("APP_PAYMENT_PORT")
+}
+
+// callPayment memanggil sudopayment SAMBIL MENERUSKAN token cabang milik request ini (header Authorization yang sama dengan yang dipakai POS ke
+// sudobridge). Sejak 2026-11-30 sudopayment mewajibkan token cabang POS: tenant dibaca dari awalan token, token divalidasi ke master_branch_pos_session
+// tenant itu, dan cabang di token harus cocok dengan branch_id/pemilik order_id. Tanpa header ini top-up lewat gateway ditolak 401.
+func callPayment(c *gin.Context, method, path string, body []byte) (*http.Response, error) {
+	var reader io.Reader
+	if body != nil {
+		reader = bytes.NewReader(body)
+	}
+	req, err := http.NewRequest(method, paymentBaseURL()+path, reader)
+	if err != nil {
+		return nil, err
+	}
+	if method == http.MethodPost {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if auth := c.GetHeader("Authorization"); auth != "" {
+		req.Header.Set("Authorization", auth)
+	}
+	return http.DefaultClient.Do(req)
 }
 
 // CreateTopup: bikin percobaan top-up baru. Tunai (PaymentMethodID kosong) langsung final --
@@ -187,7 +210,7 @@ func (s *MemberTopupService) createGatewayTopup(c *gin.Context, branchID int64, 
 		"branch_id":            branchID,
 	})
 
-	httpRes, err := http.Post(paymentBaseURL()+"/payment-gateway/qris", "application/json", bytes.NewReader(body))
+	httpRes, err := callPayment(c, http.MethodPost, "/payment-gateway/qris", body)
 	if err != nil {
 		// gagal minta QR -- attempt ini gak jadi kepakai, jangan nyangkut 'pending' palsu.
 		_, _ = s.DB.NewUpdate().Model((*MemberTopupOnlineModel)(nil)).
@@ -270,7 +293,7 @@ func (s *MemberTopupService) CheckStatus(c *gin.Context, branchID int64, referen
 		return &CheckTopupStatusResponseDTO{ReferenceNumber: referenceNumber, Status: topup.Status}, nil
 	}
 
-	httpRes, err := http.Get(paymentBaseURL() + "/payment-gateway/" + referenceNumber)
+	httpRes, err := callPayment(c, http.MethodGet, "/payment-gateway/"+referenceNumber, nil)
 	if err != nil {
 		return nil, fmt.Errorf("gagal menghubungi payment gateway: %w", err)
 	}
@@ -293,7 +316,9 @@ func (s *MemberTopupService) CheckStatus(c *gin.Context, branchID int64, referen
 	// yang dipakai PaymentGatewayServices::CheckStatus() di POS Laravel (webhook mungkin gak
 	// akan pernah nyampe). Cancel ke gateway + treat expired.
 	if status == "pending" && topup.ExpiredAt != nil && time.Now().After(*topup.ExpiredAt) {
-		_, _ = http.Post(paymentBaseURL()+"/payment-gateway/"+referenceNumber+"/cancel", "application/json", nil)
+		if r, cerr := callPayment(c, http.MethodPost, "/payment-gateway/"+referenceNumber+"/cancel", nil); cerr == nil {
+			r.Body.Close()
+		}
 		status = "expired"
 	}
 
@@ -431,8 +456,17 @@ func (s *MemberTopupService) getLastBalance(c *gin.Context, db *bun.DB, memberID
 // langsung (beda Go module/binary), tapi baca-tulis ke tabel sequence_date & Postgres SEQUENCE
 // yang SAMA (sudobridge connect ke DB pusat yang sama kayak sudocore2), jadi nomornya tetep
 // 1 rangkaian yang konsisten & gak akan tabrakan meskipun digenerate dari proses yang beda.
+//
+// 2026-12-01: nomor ini dikirim sebagai order_id ke sudopayment, yang menentukan tenant dari 4 karakter pertamanya (Midtrans satu akun = satu URL
+// notifikasi), jadi hasilnya DIAWALI kode tenant huruf besar: "TST9TUSBE202611190001". Awalan hanya ditempel di hasil akhir; nama sequence dan baris
+// sequence_date tetap sama dengan yang dipakai sudocore2 untuk "tu".
 func (s *MemberTopupService) generateTopupReference(c *gin.Context, branchID int64) (string, error) {
 	const prefix = "tu"
+
+	tenantCode, ok := tenant.FromContext(c)
+	if !ok || !tenant.ValidCode(tenantCode) {
+		return "", tenant.ErrNoTenant
+	}
 
 	var branchCode string
 	if err := s.DB.NewRaw(`SELECT code FROM master_branch WHERE id = ?`, branchID).Scan(c, &branchCode); err != nil {
@@ -511,6 +545,11 @@ func (s *MemberTopupService) generateTopupReference(c *gin.Context, branchID int
 	gagal = false
 
 	date := strings.ReplaceAll(todayStr, "-", "")
-	reference := fmt.Sprintf("%s%s%s%04d", strings.ToUpper(prefix), strings.ToUpper(branchCode), date, batch)
+	reference := formatTopupReference(tenantCode, prefix, branchCode, date, batch)
 	return reference, nil
+}
+
+// formatTopupReference: <KODE TENANT><PREFIX><KODE CABANG><YYYYMMDD><urutan 4 digit>, semuanya huruf besar. Dipisah supaya bentuknya bisa dites tanpa database.
+func formatTopupReference(tenantCode, prefix, branchCode, date string, batch int) string {
+	return fmt.Sprintf("%s%s%s%s%04d", strings.ToUpper(tenantCode), strings.ToUpper(prefix), strings.ToUpper(branchCode), date, batch)
 }

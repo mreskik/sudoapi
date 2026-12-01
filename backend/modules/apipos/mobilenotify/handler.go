@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"sudobridge/backend/helpers"
+	"sudobridge/backend/tenant"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
@@ -46,14 +47,21 @@ func (h *Handler) Serve(c *gin.Context) {
 		return
 	}
 
+	// tenant dipasang BranchTokenAuth dari awalan token; tanpa itu tidak boleh mendaftar (tidak ada tenant cadangan).
+	tenantCode, ok := tenant.FromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "message": "tenant tidak ditemukan dari token"})
+		return
+	}
+
 	conn, err := upgrader.Upgrade(c.Writer, c.Request, nil)
 	if err != nil {
 		return
 	}
 	defer conn.Close()
 
-	h.hub.Register(branchID, conn)
-	defer h.hub.Unregister(branchID, conn)
+	h.hub.Register(tenantCode, branchID, conn)
+	defer h.hub.Unregister(tenantCode, branchID, conn)
 
 	for {
 		if _, _, err := conn.ReadMessage(); err != nil {
